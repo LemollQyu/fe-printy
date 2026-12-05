@@ -32,6 +32,19 @@ import {
 } from "./auth-types";
 import Botanical from "@/components/popup/Botanical";
 import ResetPasswordForm from "./forms/ResetPasswordForm";
+import {
+  clearOtpSession,
+  loadOtpSession,
+  saveOtpSession,
+  secondsLeft,
+} from "@/lib/otp-session";
+
+import {
+  postForgotPassword,
+  postCheckOtp,
+  postResetPassword,
+  postRegister,
+} from "@/api/index";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OTP_REGEX = /^\d{5}$/; // ← BARU
@@ -190,6 +203,8 @@ export default function AuthBook() {
   const [showSuccessSignup, setShowSuccessSignup] = useState(false);
   const [showSuccessResetPassword, setShowSuccesResetPassword] =
     useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingOtpError, setPendingOtpError] = useState("");
 
   useEffect(
     () => () => {
@@ -198,6 +213,23 @@ export default function AuthBook() {
     },
     [],
   );
+
+  useEffect(() => {
+    const saved = loadOtpSession();
+    if (!saved || secondsLeft(saved.expiresAt) <= 0) return;
+
+    setFields((prev) => ({ ...prev, email: saved.email }));
+    currentMode.current = "otp";
+    setLeftMode("otp");
+    setRightMode("otp");
+  }, []);
+
+  useEffect(() => {
+    if (mode === "otp" && pendingOtpError && !target) {
+      setErrors({ otp: pendingOtpError });
+      setPendingOtpError("");
+    }
+  }, [mode, pendingOtpError, target]);
 
   const navigate = (next: AuthMode) => {
     if (next === currentMode.current || isAnimating.current) return;
@@ -285,12 +317,14 @@ export default function AuthBook() {
     setMessage("");
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSubmitting) return;
     const next: FieldErrors = {};
 
     // email hanya dicek di signup, signin, dan forgot
     // (OTP dan reset memakai email yang sudah diisi sebelumnya)
+
     if (
       mode !== "otp" &&
       mode !== "reset" &&
@@ -301,8 +335,8 @@ export default function AuthBook() {
     if (mode === "signup") {
       if (fields.name.trim().length < 2)
         next.name = "Nama lengkap minimal 2 karakter.";
-      if (fields.whatsapp.replace(/\D/g, "").length < 9)
-        next.whatsapp = "Nomor WhatsApp belum valid.";
+      if (fields.phone.replace(/\D/g, "").length < 9)
+        next.phone = "Nomor WhatsApp belum valid.";
       if (!PASSWORD_RULES.every((rule) => rule.check(fields.password)))
         next.password = "Password belum memenuhi persyaratan.";
       if (fields.confirmPassword !== fields.password || !fields.confirmPassword)
@@ -326,24 +360,117 @@ export default function AuthBook() {
     if (Object.keys(next).length > 0) return;
 
     if (mode === "signup") {
-      // TODO: panggil API daftar di sini, lalu setShowSuccess(true) setelah sukses
-      setShowSuccessSignup(true);
+      setIsSubmitting(true);
+      try {
+        await postRegister({
+          full_name: fields.name.trim(),
+          email: fields.email.trim(),
+          phone: fields.phone.trim(),
+          password: fields.password,
+          confirm_password: fields.confirmPassword,
+        });
+        // Sukses → bersihkan data sensitif dan tampilkan popup
+        setField("password", "");
+        setField("confirmPassword", "");
+        setShowSuccessSignup(true);
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Gagal mendaftar. Coba lagi.";
+        const lower = msg.toLowerCase();
+
+        if (lower.includes("email")) {
+          // mis. "Email already exist"
+          setErrors({
+            email: lower.includes("exist") ? "Email sudah terdaftar." : msg,
+          });
+        } else if (lower.includes("phone") || lower.includes("whatsapp")) {
+          setErrors({
+            phone: lower.includes("exist") ? "Nomor sudah terdaftar." : msg,
+          });
+        } else if (lower.includes("confirm")) {
+          setErrors({ confirmPassword: msg });
+        } else if (lower.includes("password")) {
+          setErrors({ password: msg });
+        } else if (lower.includes("name")) {
+          setErrors({ name: msg });
+        } else {
+          // tidak jelas field mana → tampilkan di bawah form
+          setMessage(msg);
+        }
+      } finally {
+        setIsSubmitting(false);
+      }
     } else if (mode === "forgot") {
-      // TODO: panggil API kirim OTP reset di sini. Kalau sukses → pindah ke halaman OTP.
-      setField("otp", "");
-      navigate("otp");
+      setIsSubmitting(true);
+      try {
+        const email = fields.email.trim();
+        const res = await postForgotPassword({ email });
+        saveOtpSession(email, res.data?.expires_in ?? 300);
+        setField("otp", "");
+        navigate("otp");
+      } catch (err) {
+        // Gagal (mis. 400 BAD_REQUEST) → tampilkan di bawah field email
+        setErrors({
+          email:
+            err instanceof Error
+              ? err.message
+              : "Gagal mengirim OTP. Coba lagi.",
+        });
+      } finally {
+        setIsSubmitting(false);
+      }
     } else if (mode === "otp") {
-      // TODO: panggil API verifikasi OTP. Kalau sukses → halaman password baru.
-      setField("password", "");
-      setField("confirmPassword", "");
-      navigate("reset");
+      setIsSubmitting(true);
+      try {
+        await postCheckOtp({
+          email: fields.email.trim(),
+          otp: fields.otp,
+        });
+        // Sukses → lanjut ke halaman reset password
+        setField("password", "");
+        setField("confirmPassword", "");
+        navigate("reset"); // jangan kosongkan fields.otp, masih dipakai saat reset
+      } catch (err) {
+        // Gagal → tampilkan pesan dari backend di bawah kotak OTP
+        setErrors({
+          otp:
+            err instanceof Error ? err.message : "Kode tidak valid. Coba lagi.",
+        });
+      } finally {
+        setIsSubmitting(false);
+      }
     } else if (mode === "reset") {
-      // TODO: panggil API reset password (bawa token dari verifikasi OTP).
-      // Kalau sukses → navigate("signin")
-      setShowSuccesResetPassword(true);
-      setMessage("Password baru valid. Ini masih demo frontend.");
-    } else {
-      setMessage("Form valid. Ini masih demo frontend.");
+      setIsSubmitting(true);
+      try {
+        await postResetPassword({
+          email: fields.email.trim(),
+          otp: fields.otp,
+          new_password: fields.password,
+        });
+        clearOtpSession();
+        setField("otp", "");
+        setField("password", "");
+        setField("confirmPassword", "");
+        setShowSuccesResetPassword(true);
+      } catch (err) {
+        // OTP kedaluwarsa/tidak valid → kembali ke halaman OTP
+        if (err instanceof Error && err.message === "Invalid or expired OTP") {
+          setField("otp", "");
+          setPendingOtpError("Kode kedaluwarsa. Silakan kirim ulang kode.");
+          navigate("otp");
+          return;
+        }
+
+        // error lain → tampilkan di bawah field password
+        setErrors({
+          password:
+            err instanceof Error
+              ? err.message
+              : "Gagal mengganti password. Coba lagi.",
+        });
+      } finally {
+        setIsSubmitting(false);
+      }
     }
   };
 
@@ -363,6 +490,7 @@ export default function AuthBook() {
     message,
     navigate,
     onSocial,
+    isSubmitting,
   };
 
   return (
@@ -435,7 +563,53 @@ export default function AuthBook() {
         closeOnOverlayClick={false}
         contentClassName="text-center"
       >
-        <p>Signup</p>
+        <div className="flex flex-col items-center px-3 pb-2 pt-1 min-[400px]:px-5 sm:px-8 sm:pb-4 sm:pt-2 md:px-10">
+          {/* Icon amplop */}
+          <img
+            src="/images/auth/latter-leaves.webp"
+            alt=""
+            aria-hidden="true"
+            className="h-auto w-[clamp(8rem,42vw,14rem)] max-w-full select-none"
+            draggable={false}
+          />
+
+          {/* Judul */}
+          <h2 className="mt-1 font-serif text-[clamp(1.5rem,6.5vw,2.5rem)] font-semibold leading-tight tracking-tight text-[#0f4d36] sm:mt-2">
+            Registration Successful
+          </h2>
+
+          {/* Divider dengan daun */}
+          <div
+            className="my-3 flex w-full max-w-[18rem] items-center gap-2 sm:my-4 sm:max-w-sm sm:gap-3"
+            aria-hidden="true"
+          >
+            <span className="h-px flex-1 bg-[#0f4d36]/20" />
+            <svg
+              viewBox="0 0 24 24"
+              fill="#5f9a6b"
+              className="h-4 w-4 shrink-0 sm:h-[18px] sm:w-[18px]"
+            >
+              <path d="M20 4C10 4 4 9 4 16c0 1.5.4 2.8 1 4 1.2-4.5 4.5-8 9-10-3.5 3-6 6.5-7 10.5 1 .3 2 .5 3 .5 7 0 10-6 10-17z" />
+            </svg>
+            <span className="h-px flex-1 bg-[#0f4d36]/20" />
+          </div>
+
+          {/* Deskripsi */}
+          <p className="max-w-[20rem] font-serif text-[clamp(0.95rem,3.8vw,1.25rem)] leading-relaxed text-[#4a5a4f] sm:max-w-sm">
+            Please check your email to verify your account.
+          </p>
+
+          {/* Tombol */}
+          <button
+            type="button"
+            onClick={() => setShowSuccessSignup(false)}
+            className="mt-5 w-full max-w-[18rem] rounded-lg bg-[#0f4d36] p-[3px] shadow-md transition hover:brightness-110 active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0f4d36]/50 focus-visible:ring-offset-2 sm:mt-6 sm:max-w-sm sm:rounded-xl sm:p-1"
+          >
+            <span className="block rounded-md border border-dashed border-[#f3ead8]/40 px-4 py-2.5 font-serif text-[clamp(0.95rem,3.8vw,1.125rem)] font-semibold text-[#f6efdf] sm:rounded-lg sm:px-6 sm:py-3">
+              Okay
+            </span>
+          </button>
+        </div>
       </Botanical>
       <Botanical
         open={showSuccessResetPassword}
@@ -443,7 +617,58 @@ export default function AuthBook() {
         closeOnOverlayClick={false}
         contentClassName="text-center"
       >
-        <p>Reset</p>
+        <div className="flex flex-col items-center px-3 pb-2 pt-1 min-[400px]:px-5 sm:px-8 sm:pb-4 sm:pt-2 md:px-10">
+          {/* Icon gembok */}
+          <img
+            src="/images/auth/padlock-botanical.webp"
+            alt=""
+            aria-hidden="true"
+            className="h-auto w-[clamp(6.5rem,32vw,11rem)] max-w-full select-none"
+            draggable={false}
+          />
+
+          {/* Judul */}
+          <h2 className="mt-2 font-serif text-[clamp(1.5rem,6.5vw,2.5rem)] font-semibold leading-tight tracking-tight text-[#0f4d36] sm:mt-3">
+            Password Updated
+          </h2>
+
+          {/* Divider dengan daun */}
+          <div
+            className="my-3 flex w-full max-w-[18rem] items-center gap-2 sm:my-4 sm:max-w-sm sm:gap-3"
+            aria-hidden="true"
+          >
+            <span className="h-px flex-1 bg-[#0f4d36]/20" />
+            <svg
+              viewBox="0 0 24 24"
+              fill="#5f9a6b"
+              className="h-4 w-4 shrink-0 sm:h-[18px] sm:w-[18px]"
+            >
+              <path d="M20 4C10 4 4 9 4 16c0 1.5.4 2.8 1 4 1.2-4.5 4.5-8 9-10-3.5 3-6 6.5-7 10.5 1 .3 2 .5 3 .5 7 0 10-6 10-17z" />
+            </svg>
+            <span className="h-px flex-1 bg-[#0f4d36]/20" />
+          </div>
+
+          {/* Deskripsi */}
+          <p className="max-w-[20rem] font-serif text-[clamp(0.95rem,3.8vw,1.25rem)] leading-relaxed text-[#4a5a4f] sm:max-w-sm">
+            Your password has been changed. You can now sign in with your new
+            password.
+          </p>
+
+          {/* Tombol */}
+          <button
+            type="button"
+            onClick={() => {
+              setShowSuccesResetPassword(false);
+              navigate("signin");
+              // TODO: arahkan ke Sign In, misalnya router.push("/login")
+            }}
+            className="mt-5 w-full max-w-[18rem] rounded-lg bg-[#0f4d36] p-[3px] shadow-md transition hover:brightness-110 active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0f4d36]/50 focus-visible:ring-offset-2 sm:mt-6 sm:max-w-sm sm:rounded-xl sm:p-1"
+          >
+            <span className="block rounded-md border border-dashed border-[#f3ead8]/40 px-4 py-2.5 font-serif text-[clamp(0.95rem,3.8vw,1.125rem)] font-semibold text-[#f6efdf] sm:rounded-lg sm:px-6 sm:py-3">
+              Back to Sign In
+            </span>
+          </button>
+        </div>
       </Botanical>
     </div>
   );

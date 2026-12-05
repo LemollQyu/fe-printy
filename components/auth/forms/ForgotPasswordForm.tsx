@@ -14,6 +14,7 @@ export default function ForgotPasswordForm({
   onSubmit,
   message,
   navigate,
+  isSubmitting,
 }: FormProps) {
   return (
     <div className="pb-formbody pb-formbody--signup pb-formbody--forgot">
@@ -43,7 +44,9 @@ export default function ForgotPasswordForm({
             />
           </div>
 
-          <PrimaryButton>Kirim OTP Reset</PrimaryButton>
+          <PrimaryButton disabled={isSubmitting}>
+            {isSubmitting ? "Mengirim..." : "Kirim OTP Reset"}
+          </PrimaryButton>
         </form>
 
         <p className="pb-legal">

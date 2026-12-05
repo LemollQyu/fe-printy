@@ -18,6 +18,10 @@ async function TestContent() {
   try {
     const res = await getTest();
 
+    if (!res.data) {
+      return <p>Error: {res.message ?? "Data tidak tersedia"}</p>;
+    }
+
     return (
       <div>
         <p>{res.message}</p>

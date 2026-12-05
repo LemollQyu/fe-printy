@@ -124,16 +124,17 @@ export async function api<T>(
   return data as T;
 }
 
-/* Envelope standar response BE */
-export type ApiMeta = {
-  request_id: string;
-  timestamp: string;
-};
-
-export type ApiResponse<TData = unknown> = {
+// lib/api.ts (contoh)
+export type ApiResponse<T> = {
   status: number;
   success: boolean;
   message: string;
-  data: TData;
-  meta: ApiMeta;
+  data?: T;
+  error?: {
+    code: string;
+  };
+  meta: {
+    request_id: string;
+    timestamp: string;
+  };
 };

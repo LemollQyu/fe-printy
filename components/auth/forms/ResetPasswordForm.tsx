@@ -6,7 +6,6 @@ import {
   SecretField,
   type FormProps,
 } from "./FormParts";
-import { PASSWORD_RULES } from "../auth-data";
 
 export default function ResetPasswordForm({
   fields,
@@ -15,6 +14,7 @@ export default function ResetPasswordForm({
   onSubmit,
   message,
   navigate,
+  isSubmitting,
 }: FormProps) {
   return (
     <div className="pb-formbody pb-formbody--signup pb-formbody--reset">
@@ -47,7 +47,9 @@ export default function ResetPasswordForm({
             />
           </div>
 
-          <PrimaryButton>Simpan Password</PrimaryButton>
+          <PrimaryButton disabled={isSubmitting}>
+            {isSubmitting ? "Menyimpan..." : "Simpan Password"}
+          </PrimaryButton>
         </form>
 
         <p className="pb-legal">

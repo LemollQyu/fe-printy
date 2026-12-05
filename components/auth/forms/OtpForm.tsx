@@ -1,5 +1,6 @@
 "use client";
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -7,9 +8,13 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Brand, DemoMessage, PrimaryButton, type FormProps } from "./FormParts";
+import { loadOtpSession, saveOtpSession, secondsLeft } from "@/lib/otp-session";
+import { postResendOtp } from "@/api/index";
+
+const formatTime = (s: number) =>
+  `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 const LENGTH = 5;
-const RESEND_SECONDS = 30;
 
 /* ---------- gaya kotak kode (scoped lewat prefix .pb-otp) ----------
    - Wrapper jadi "container", jadi ukuran kotak & huruf mengikuti
@@ -146,14 +151,29 @@ export default function OtpForm({
   onSubmit,
   message,
   navigate,
+  isSubmitting,
 }: FormProps) {
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
-  const [left, setLeft] = useState(RESEND_SECONDS);
+  const [expiresLeft, setExpiresLeft] = useState(0);
+  const [resendLeft, setResendLeft] = useState(0);
+  const [resending, setResending] = useState(false);
+  const [resendError, setResendError] = useState("");
   const [focused, setFocused] = useState<number | null>(null);
   const [shake, setShake] = useState(false);
   const otp = fields.otp ?? "";
   const hasError = Boolean(errors.otp);
 
+  const sync = useCallback(() => {
+    const s = loadOtpSession();
+    setExpiresLeft(s ? secondsLeft(s.expiresAt) : 0);
+    setResendLeft(s ? secondsLeft(s.resendAt) : 0);
+  }, []);
+
+  useEffect(() => {
+    sync();
+    const id = setInterval(sync, 1000);
+    return () => clearInterval(id);
+  }, [sync]);
   // nilai terbaru, selalu sinkron (dipakai handler agar tidak membaca state lama)
   const valueRef = useRef(otp);
   valueRef.current = otp;
@@ -161,13 +181,6 @@ export default function OtpForm({
     valueRef.current = next;
     setField("otp", next);
   };
-
-  // hitung mundur tombol "Kirim ulang"
-  useEffect(() => {
-    if (left <= 0) return;
-    const t = setTimeout(() => setLeft((s) => s - 1), 1000);
-    return () => clearTimeout(t);
-  }, [left]);
 
   // getar sekali saat error baru muncul
   useEffect(() => {
@@ -181,6 +194,26 @@ export default function OtpForm({
     const el = inputs.current[Math.max(0, Math.min(i, LENGTH - 1))];
     el?.focus();
     el?.select();
+  };
+
+  const resend = async () => {
+    if (resendLeft > 0 || resending) return;
+    setResending(true);
+    setResendError("");
+    try {
+      const email = fields.email.trim();
+      const res = await postResendOtp({ email });
+      saveOtpSession(email, res.data?.expires_in ?? 300);
+      sync();
+      commit("");
+      focusBox(0);
+    } catch (err) {
+      setResendError(
+        err instanceof Error ? err.message : "Gagal mengirim ulang kode.",
+      );
+    } finally {
+      setResending(false);
+    }
   };
 
   const handleChange = (i: number, raw: string) => {
@@ -236,14 +269,6 @@ export default function OtpForm({
       e.preventDefault();
       focusBox(i + 1);
     }
-  };
-
-  const resend = () => {
-    if (left > 0) return;
-    // TODO: panggil API kirim ulang kode di sini
-    setLeft(RESEND_SECONDS);
-    commit("");
-    focusBox(0);
   };
 
   return (
@@ -312,15 +337,36 @@ export default function OtpForm({
             </span>
           ) : null}
 
-          <PrimaryButton>Verifikasi</PrimaryButton>
+          <p className="pb-legal" aria-live="polite">
+            {expiresLeft > 0
+              ? `Kode berlaku ${formatTime(expiresLeft)}`
+              : "Kode sudah kedaluwarsa. Silakan kirim ulang."}
+          </p>
+
+          <PrimaryButton disabled={isSubmitting || expiresLeft <= 0}>
+            Verifikasi
+          </PrimaryButton>
         </form>
 
         <p className="pb-legal">
           Belum menerima kode?{" "}
-          <button type="button" onClick={resend} disabled={left > 0}>
-            {left > 0 ? `Kirim ulang (${left}d)` : "Kirim ulang"}
+          <button
+            type="button"
+            onClick={resend}
+            disabled={resendLeft > 0 || resending}
+          >
+            {resending
+              ? "Mengirim..."
+              : resendLeft > 0
+                ? `Kirim ulang (${resendLeft}d)`
+                : "Kirim ulang"}
           </button>
         </p>
+        {resendError ? (
+          <span className="pb-fld-err" role="alert">
+            {resendError}
+          </span>
+        ) : null}
         <p className="pb-legal">
           Salah email?{" "}
           <button type="button" onClick={() => navigate("forgot")}>

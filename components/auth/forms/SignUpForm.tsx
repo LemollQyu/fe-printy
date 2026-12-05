@@ -17,6 +17,7 @@ export default function SignUpForm({
   onSubmit,
   message,
   onSocial,
+  isSubmitting,
 }: FormProps) {
   return (
     <div className="pb-formbody pb-formbody--signup">
@@ -52,14 +53,14 @@ export default function SignUpForm({
                 required
               />
               <Field
-                id="whatsapp"
+                id="phone"
                 label="WhatsApp"
                 type="tel"
-                value={fields.whatsapp}
-                onChange={(e) => setField("whatsapp", e.target.value)}
+                value={fields.phone}
+                onChange={(e) => setField("phone", e.target.value)}
                 placeholder="08xxxxxxxxxx"
                 autoComplete="tel"
-                error={errors.whatsapp}
+                error={errors.phone}
                 required
               />
             </div>
@@ -84,7 +85,9 @@ export default function SignUpForm({
               />
             </div>
           </div>
-          <PrimaryButton>Buat Akun</PrimaryButton>
+          <PrimaryButton disabled={isSubmitting}>
+            {isSubmitting ? "Mendaftar..." : "Buat akun"}
+          </PrimaryButton>
         </form>
 
         <SocialButtons

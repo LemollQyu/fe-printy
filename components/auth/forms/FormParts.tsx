@@ -31,6 +31,7 @@ export type FormProps = {
   message: string;
   navigate: (mode: AuthMode) => void;
   onSocial: (provider: "Google") => void;
+  isSubmitting: boolean;
 };
 
 export function Brand() {
@@ -59,7 +60,14 @@ type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> & {
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
 };
 
-export function Field({ id, label, icon: Icon, error, ...input }: FieldProps) {
+export function Field({
+  id,
+  label,
+  icon: Icon,
+  error,
+  value,
+  ...input
+}: FieldProps) {
   return (
     <div className="pb-fld">
       <label htmlFor={id}>{label}</label>
@@ -70,6 +78,7 @@ export function Field({ id, label, icon: Icon, error, ...input }: FieldProps) {
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
           {...input}
+          value={value ?? ""}
         />
       </div>
       {error ? (
@@ -178,9 +187,15 @@ export function Note({
   );
 }
 
-export function PrimaryButton({ children }: { children: ReactNode }) {
+export function PrimaryButton({
+  children,
+  disabled,
+}: {
+  children: ReactNode;
+  disabled?: boolean;
+}) {
   return (
-    <button type="submit" className="pb-submit">
+    <button type="submit" className="pb-submit" disabled={disabled}>
       <span>{children}</span>
       <ArrowRight aria-hidden="true" />
     </button>
