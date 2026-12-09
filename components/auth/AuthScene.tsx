@@ -1,26 +1,44 @@
-import { Plus_Jakarta_Sans, Fraunces, Caveat } from "next/font/google";
+import localFont from "next/font/local";
 import AuthBook from "./AuthBook";
 
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  style: ["normal", "italic"],
+const jakarta = localFont({
+  src: [
+    {
+      path: "../../public/fonts/PlusJakartaSans.ttf",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/PlusJakartaSans-Italic.ttf",
+      weight: "400",
+      style: "italic",
+    },
+  ],
   variable: "--font-jakarta",
   display: "swap",
 });
 
-// Judul & teks cetak ala buku
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  style: ["normal", "italic"],
+const fraunces = localFont({
+  src: [
+    {
+      path: "../../public/fonts/Fraunces.ttf",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/Fraunces-Italic.ttf",
+      weight: "400",
+      style: "italic",
+    },
+  ],
   variable: "--font-fraunces",
   display: "swap",
 });
 
-// Isian tulisan tangan
-const caveat = Caveat({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const caveat = localFont({
+  src: "../../public/fonts/Caveat.ttf",
   variable: "--font-caveat",
+  weight: "400",
   display: "swap",
 });
 

@@ -7,6 +7,7 @@ export { postResendOtp } from "./authentikasi/post-resend-otp"
 export { postCheckOtp } from "./authentikasi/post-check-otp";
 export { postResetPassword } from "./authentikasi/post-reset-password";
 export { postRegister } from "./authentikasi/post-register";
+export { postLogin } from "./authentikasi/post-login";
 
 
 
@@ -16,6 +17,12 @@ export type {
   ResetPasswordPayload,
   ResetPasswordResponse,
 } from "./authentikasi/post-reset-password";
+export type {
+  LoginPayload,
+  LoginData,
+  LoginResponse,
+  UserRole,
+} from "./authentikasi/post-login";
 export type { CheckOtpPayload, CheckOtpResponse } from "./authentikasi/post-check-otp";
 export type { TestResponse, TestData } from "./authentikasi/get-test";
 export type {
