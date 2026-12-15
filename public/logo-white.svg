@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-label="Logo Printy">
+  <defs>
+    <clipPath id="shape">
+      <path d="M147 42 H332 Q362 42 362 73 V224 Q362 311 268 352 H74 Q40 352 40 318 V180 Q40 42 147 42 Z"/>
+    </clipPath>
+  </defs>
+  <!-- Transparent canvas; the white interior is a cutout. -->
+  <path fill="#ffffff" fill-rule="evenodd" d="M147 42 H332 Q362 42 362 73 V224 Q362 311 268 352 H74 Q40 352 40 318 V180 Q40 42 147 42 Z M177 126 Q132 149 132 200 V264 H201 Q270 264 275 194 V126 Z"/>
+</svg>

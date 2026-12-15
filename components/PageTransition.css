@@ -1,0 +1,67 @@
+.pt-curtain {
+  /* palet disamakan dengan halaman menu & logo Printy */
+  --g1: #0a3f2e; /* hijau tua, sama dengan halaman menu */
+  --g2: #0d4a37; /* sedikit lebih terang, untuk selang-seling kolom */
+  --g3: #00452f; /* ujung gradasi logo */
+  --bg: #0a3f2e; /* warna dasar, juga menutup celah tipis */
+  --ease: cubic-bezier(0.76, 0, 0.24, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  display: flex;
+}
+.pt-curtain.pt-reveal {
+  pointer-events: none;
+}
+
+.pt-curtain i {
+  display: block;
+  position: relative;
+  height: 100%;
+  background-color: var(--bg);
+  /* gradasi vertikal halus: atas sedikit terang, bawah lebih dalam */
+  background-image: linear-gradient(180deg, var(--g2) 0%, var(--g1) 55%, var(--g3) 100%);
+  box-shadow:
+    0 0 0 0.5px var(--bg), /* tutup celah tipis antar kolom */
+    inset -1px 0 0 rgba(0, 0, 0, 0.14); /* tepi kanan tipis, pemisah antar kolom */
+  transform: scaleY(0);
+  transform-origin: top;
+  will-change: transform;
+  animation-fill-mode: both;
+  animation-timing-function: var(--ease);
+}
+
+/* selang-seling nada antar kolom: memberi ritme tanpa kesan mengkilap */
+.pt-curtain i:nth-child(3n + 1) {
+  background-image: linear-gradient(180deg, var(--g1) 0%, var(--g3) 100%);
+}
+.pt-curtain i:nth-child(3n + 2) {
+  background-image: linear-gradient(180deg, var(--g2) 0%, var(--g1) 100%);
+}
+
+/* cover: tumbuh dari atas ke bawah */
+.pt-cover i {
+  transform-origin: top;
+  animation-name: pt-cover;
+}
+/* reveal: menyusut ke bawah, tepi atas turun sampai hilang */
+.pt-reveal i {
+  transform-origin: bottom;
+  animation-name: pt-reveal;
+}
+
+@keyframes pt-cover {
+  from { transform: scaleY(0); }
+  to   { transform: scaleY(1); }
+}
+@keyframes pt-reveal {
+  from { transform: scaleY(1); }
+  to   { transform: scaleY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-curtain i {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+  }
+}

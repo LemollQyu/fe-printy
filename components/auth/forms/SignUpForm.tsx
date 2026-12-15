@@ -1,5 +1,4 @@
 "use client";
-import { Mail, Phone, UserRound } from "lucide-react";
 import {
   Brand,
   DemoMessage,

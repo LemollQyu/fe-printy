@@ -17,6 +17,7 @@ export default function SignInForm({
   message,
   navigate,
   onSocial,
+  isSubmitting, // ← tambah ini
 }: FormProps) {
   return (
     <div className="pb-formbody pb-formbody--signup pb-formbody--signin">
@@ -59,7 +60,9 @@ export default function SignInForm({
               Lupa password?
             </button>
           </div>
-          <PrimaryButton>Masuk Sekarang</PrimaryButton>
+          <PrimaryButton disabled={isSubmitting}>
+            {isSubmitting ? "Masuk..." : "Masuk sekarang"}
+          </PrimaryButton>
         </form>
 
         <SocialButtons

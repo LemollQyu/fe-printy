@@ -5,6 +5,24 @@
   --foreground: #171717;
 }
 
+/* Sembunyikan scrollbar di seluruh halaman */
+html {
+  scrollbar-width: none;        /* Firefox */
+  -ms-overflow-style: none;     /* IE/Edge lama */
+}
+
+html::-webkit-scrollbar {
+  display: none;                /* Chrome, Safari, Edge */
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @theme inline {
   /* --color-background: var(--background);
   --color-foreground: var(--foreground); */
@@ -13,6 +31,16 @@
   --font-suo: var(--font-suo-src);
   --font-synt: var(--font-synt-src);
   --font-feat: var(--font-feat-src);
+  --font-jakarta: var(--font-jakarta-src), sans-serif;
+  --font-fraunces: var(--font-fraunces-src), serif;
+  --font-caveat: var(--font-caveat-src), cursive;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  /* ...font lainnya... */
+
+  --color-hitam: #05142e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -26,4 +54,11 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }

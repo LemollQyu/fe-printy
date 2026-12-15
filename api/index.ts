@@ -8,6 +8,7 @@ export { postCheckOtp } from "./authentikasi/post-check-otp";
 export { postResetPassword } from "./authentikasi/post-reset-password";
 export { postRegister } from "./authentikasi/post-register";
 export { postLogin } from "./authentikasi/post-login";
+export { getMe } from "./authentikasi/get-me";
 
 
 
@@ -34,3 +35,4 @@ export type {
   ResendOtpData,
   ResendOtpResponse,
 } from "./authentikasi/post-resend-otp";
+export type { MeData, MeResponse } from "./authentikasi/get-me";

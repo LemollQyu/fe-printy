@@ -9,6 +9,8 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
+import { usePageTransition } from "@/components/PageTransition"; // sesuaikan path
 import { useReducedMotion } from "framer-motion";
 import AuthTabs from "./AuthTabs";
 import AuthBrandPage from "./AuthBrandPage";
@@ -44,7 +46,9 @@ import {
   postCheckOtp,
   postResetPassword,
   postRegister,
+  postLogin,
 } from "@/api/index";
+import { notifyAuthChanged } from "@/hooks/useCurrentUser";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OTP_REGEX = /^\d{5}$/; // ← BARU
@@ -187,6 +191,7 @@ function Leaf({
 
 export default function AuthBook() {
   // Halaman kiri & kanan punya mode sendiri supaya bisa di-swap di waktu berbeda.
+  const { navigate: goToPage } = usePageTransition();
   const [leftMode, setLeftMode] = useState<AuthMode>("signup");
   const [rightMode, setRightMode] = useState<AuthMode>("signup");
   const [fields, setFields] = useState<AuthFields>(initialFields);
@@ -205,6 +210,7 @@ export default function AuthBook() {
     useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingOtpError, setPendingOtpError] = useState("");
+  const pathname = usePathname();
 
   useEffect(
     () => () => {
@@ -213,6 +219,19 @@ export default function AuthBook() {
     },
     [],
   );
+
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setIsSubmitting(false);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
+  // Reset saat pathname berubah / kembali ke halaman auth
+  useEffect(() => {
+    setIsSubmitting(false);
+  }, [pathname]);
 
   useEffect(() => {
     const saved = loadOtpSession();
@@ -398,6 +417,35 @@ export default function AuthBook() {
           setMessage(msg);
         }
       } finally {
+        setIsSubmitting(false);
+      }
+    } else if (mode === "signin") {
+      setIsSubmitting(true);
+      try {
+        const res = await postLogin({
+          email: fields.email.trim(),
+          password: fields.password,
+        });
+
+        if (!res.data) {
+          setMessage("Login gagal. Coba lagi.");
+          setIsSubmitting(false);
+          return;
+        }
+
+        // token sudah disimpan di cookie httpOnly oleh route handler,
+        // jadi di sini hanya role yang diterima
+        const { role } = res.data;
+
+        setField("password", "");
+        // isSubmitting sengaja tetap true selama transisi
+        notifyAuthChanged(); // <-- tambahkan ini
+        goToPage(role === "admin" ? "/admin" : "/");
+      } catch (err) {
+        setErrors({
+          password:
+            err instanceof Error ? err.message : "Gagal masuk. Coba lagi.",
+        });
         setIsSubmitting(false);
       }
     } else if (mode === "forgot") {
