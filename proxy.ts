@@ -8,6 +8,7 @@ const API = (
 type Role = "admin" | "customer";
 
 const LOGIN_PATH = "/auth";
+const PUBLIC_PATHS = ["/"]; // halaman yang boleh dibuka admin juga
 const HOME: Record<Role, string> = { admin: "/admin", customer: "/" };
 const CUSTOMER_PROTECTED = ["/profile", "/pesanan", "/keranjang"];
 
@@ -71,7 +72,10 @@ export default async function proxy(req: NextRequest) {
   }
 
   // Admin tidak boleh ke area customer
-  if (role === "admin") return go(HOME.admin);
+  // Admin tidak boleh ke area customer (kecuali halaman publik)
+  if (role === "admin" && !PUBLIC_PATHS.includes(pathname)) {
+    return go(HOME.admin);
+  }
 
   // Halaman customer yang butuh login
   if (!role && CUSTOMER_PROTECTED.some((p) => matches(pathname, p))) {

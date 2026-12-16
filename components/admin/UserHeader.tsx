@@ -4,19 +4,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePageTransition } from "@/components/PageTransition";
+import { useCurrentUser, notifyAuthChanged } from "@/hooks/useCurrentUser";
 
 type UserHeaderProps = {
-  name?: string;
   role?: string;
-  email?: string;
   hasNotification?: boolean;
   onSignOut?: () => void;
 };
 
 export default function UserHeader({
-  name = "Admin",
   role = "PrintyPro",
-  email = "admin@printypro.id",
   hasNotification = false,
   onSignOut,
 }: UserHeaderProps) {
@@ -24,6 +21,12 @@ export default function UserHeader({
   const wrapperRef = useRef<HTMLDivElement>(null);
   const { navigate: goToPage } = usePageTransition();
   const [loggingOut, setLoggingOut] = useState(false);
+  const auth = useCurrentUser();
+
+  const user = auth.status === "authed" ? auth.user : null;
+  const name = user?.full_name ?? "Admin";
+  const email = user?.email ?? "";
+  const initial = name.trim().charAt(0).toUpperCase() || "A";
 
   // Tutup saat klik di luar atau tekan Escape
   useEffect(() => {
@@ -49,15 +52,28 @@ export default function UserHeader({
     setLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
+      notifyAuthChanged();
     } finally {
       goToPage("/auth");
     }
   };
 
+  const doSignOut = () => {
+    setOpen(false);
+    (onSignOut ?? handleSignOut)();
+  };
+
+  // Skeleton saat status login belum diketahui (setelah semua hook)
+  if (auth.status === "loading") {
+    return (
+      <div className="h-[60px] w-56 animate-pulse rounded-b-md bg-[#0F3D2E]/10" />
+    );
+  }
+
   return (
     <div ref={wrapperRef} className="relative w-fit max-w-full font-jakarta">
       {/* ===== Header ===== */}
-      <div className="flex w-fit max-w-full items-center rounded-b-md py-2 pl-3 pr-4 gap-3 sm:py-3 sm:pl-4 sm:pr-8 sm:gap-4 bg-linear-to-r from-[#fafbfa] to-[#f5f9f7] shadow-[0_1px_2px_rgba(5,20,46,0.04),0_2px_8px_rgba(17,113,80,0.04)]">
+      <div className="flex w-fit max-w-full items-center gap-3 rounded-b-md border border-t-0 border-[#D9D2C3] bg-[#FBF7EF] py-2 pl-3 pr-4 text-[#0F3D2E] sm:gap-4 sm:py-3 sm:pl-4 sm:pr-6">
         {/* Lonceng notifikasi */}
         <button
           type="button"
@@ -72,100 +88,114 @@ export default function UserHeader({
             className="h-5 w-5 sm:h-6 sm:w-6"
           />
           {hasNotification && (
-            <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-linear-to-br from-orange-400 to-orange-500 ring-2 ring-[#fafbfa]" />
+            <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-gradient-to-br from-orange-400 to-orange-500 ring-2 ring-[#FBF7EF]" />
           )}
         </button>
 
         {/* Garis pemisah */}
-        <span className="h-6 w-px shrink-0 sm:h-8 bg-linear-to-b from-transparent via-slate-300 to-transparent" />
+        <span className="h-6 w-px shrink-0 bg-[#D9D2C3] sm:h-8" />
 
-        {/* Menu user (trigger dropdown) */}
-        <button
-          type="button"
-          aria-haspopup="menu"
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-          className="group flex min-w-0 items-center gap-2 sm:gap-3"
-        >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-linear-to-br from-[#15805b] to-[#0f6748] text-base font-semibold text-white shadow-[0_2px_6px_rgba(17,113,80,0.25),inset_0_1px_0_rgba(255,255,255,0.18)] ring-2 ring-white transition-shadow duration-200 group-hover:shadow-[0_4px_10px_rgba(17,113,80,0.32),inset_0_1px_0_rgba(255,255,255,0.18)] sm:h-10 sm:w-10 sm:text-lg">
-            {name[0]}
-          </span>
-
-          <span className="hidden min-w-0 text-left leading-tight sm:block">
-            <span className="block max-w-32 truncate text-base text-hitam font-bold md:max-w-48">
-              {name}
-            </span>
-            <span className="block max-w-32 truncate text-xs text-slate-500 md:max-w-48">
-              {role}
-            </span>
-          </span>
-
-          {/* Panah dropdown */}
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={`ml-0 shrink-0 text-hitam transition-transform duration-200 sm:ml-4 ${
-              open ? "rotate-180" : "group-hover:translate-y-0.5"
+        {/* Grup hover: Sign out melebar di kiri avatar */}
+        <div className="group relative flex min-w-0 items-center">
+          <div
+            className={`flex items-center overflow-hidden transition-[max-width,opacity] duration-300 ease-out [@media(hover:none)]:hidden ${
+              open
+                ? "pointer-events-none max-w-0 opacity-0"
+                : "pointer-events-none max-w-0 opacity-0 group-focus-within:pointer-events-auto group-focus-within:max-w-[92px] group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:max-w-[92px] group-hover:opacity-100"
             }`}
           >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
+            <div className="shrink-0 pr-2">
+              <button
+                type="button"
+                tabIndex={open ? -1 : 0}
+                onClick={doSignOut}
+                disabled={loggingOut}
+                className="block w-[84px] whitespace-nowrap rounded-full border border-[#0F3D2E] bg-[#FBF7EF] py-1.5 text-center text-[12px] font-semibold text-[#0F3D2E] transition-colors hover:bg-[#0F3D2E] hover:text-[#FBF7EF] disabled:opacity-60"
+              >
+                {loggingOut ? "Keluar..." : "Sign out"}
+              </button>
+            </div>
+          </div>
+
+          {/* Trigger dropdown: avatar + nama + panah */}
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className="flex min-w-0 items-center gap-2 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#08704E] sm:gap-3"
+          >
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#08704E] via-[#00563B] to-[#00452F] text-base font-semibold text-[#FBF7EF] ring-1 ring-[#D9D2C3] transition-shadow hover:ring-2 hover:ring-[#08704E] sm:h-10 sm:w-10">
+              {initial}
+            </span>
+
+            <span className="hidden min-w-0 text-left leading-tight sm:block">
+              <span className="block max-w-32 truncate text-sm font-semibold md:max-w-48">
+                {name}
+              </span>
+              <span className="block max-w-32 truncate text-xs text-[#0F3D2E]/60 md:max-w-48">
+                {role}
+              </span>
+            </span>
+
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={`shrink-0 text-[#0F3D2E] transition-transform duration-200 sm:ml-1 ${
+                open ? "rotate-180" : ""
+              }`}
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       {/* ===== Dropdown ===== */}
       <div
         role="menu"
         aria-hidden={!open}
-        className={`absolute right-2 top-full z-50 mt-2 w-[min(20rem,calc(100vw-1.5rem))] origin-top-right rounded-2xl bg-white shadow-[0_10px_30px_rgba(5,20,46,0.10),0_2px_8px_rgba(17,113,80,0.08)] ring-1 ring-black/5 transition duration-200 sm:mt-3 sm:rounded-3xl ${
+        className={`absolute right-0 top-full z-50 mt-3 w-[min(15rem,calc(100vw-1.5rem))] origin-top-right rounded-2xl border border-[#D9D2C3] bg-[#FBF7EF] p-2 text-[#0F3D2E] shadow-[0_12px_32px_-8px_rgba(10,63,46,0.25)] transition duration-150 ${
           open
-            ? "visible translate-y-0 scale-100 opacity-100"
-            : "invisible pointer-events-none -translate-y-1 scale-95 opacity-0"
+            ? "visible scale-100 opacity-100"
+            : "pointer-events-none invisible scale-95 opacity-0"
         }`}
       >
-        {/* Panah kecil di atas (di luar area scroll supaya tidak terpotong) */}
-        <span
-          aria-hidden="true"
-          className="absolute -top-1.5 right-4 h-3.5 w-3.5 rotate-45 rounded-tl-sm bg-white ring-1 ring-black/5 [clip-path:polygon(0_0,100%_0,0_100%)] sm:right-8"
-        />
-
-        {/* Area scroll: aman di layar pendek / landscape */}
-        <div className="max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-2xl p-1.5 sm:rounded-3xl sm:p-2">
-          {/* Kartu profil */}
-          <div className="flex items-center gap-3 rounded-xl bg-[#eef6f2] p-2.5 sm:rounded-2xl sm:p-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-linear-to-br from-[#15805b] to-[#0f6748] text-lg font-semibold text-white shadow-[0_2px_6px_rgba(17,113,80,0.25)] sm:h-12 sm:w-12 sm:text-xl">
-              {name[0]}
+        <div className="max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain">
+          {/* Profil */}
+          <div className="flex items-center gap-3 px-3 py-2.5">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#08704E] via-[#00563B] to-[#00452F] text-base font-semibold text-[#FBF7EF]">
+              {initial}
             </span>
             <span className="min-w-0 leading-tight">
-              <span className="block truncate text-sm font-bold text-hitam sm:text-base">
+              <span className="block truncate text-sm font-semibold">
                 {name}
               </span>
-              <span className="block truncate text-xs text-slate-500 sm:text-sm">
-                {email}
-              </span>
+              {email && (
+                <span className="block truncate text-xs text-[#0F3D2E]/60">
+                  {email}
+                </span>
+              )}
             </span>
           </div>
 
-          <div className="mx-2 my-1.5 h-px bg-slate-100 sm:my-2" />
+          <div className="my-1 h-px bg-[#D9D2C3]" />
 
-          {/* Menu */}
           <nav className="flex flex-col">
             <Link
               href="/akun/pengaturan"
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="group/item flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-hitam transition-colors hover:bg-[#f3f8f5] active:bg-[#eaf3ee]"
+              className="group/item flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition-colors hover:bg-[#0F3D2E]/5"
             >
               <GearIcon />
-              <span className="flex-1 text-sm font-medium">
-                Pengaturan Akun
-              </span>
+              <span className="flex-1">Pengaturan Akun</span>
               <ChevronRight />
             </Link>
 
@@ -173,31 +203,25 @@ export default function UserHeader({
               href="/help"
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="group/item flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-hitam transition-colors hover:bg-[#f3f8f5] active:bg-[#eaf3ee]"
+              className="group/item flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition-colors hover:bg-[#0F3D2E]/5"
             >
               <HeadsetIcon />
-              <span className="flex-1 text-sm font-medium">Help Center</span>
+              <span className="flex-1">Help Center</span>
               <ChevronRight />
             </Link>
           </nav>
 
-          <div className="mx-2 my-1.5 h-px bg-slate-100 sm:my-2" />
+          <div className="my-1 h-px bg-[#D9D2C3]" />
 
-          {/* Sign out */}
           <button
             type="button"
             role="menuitem"
             disabled={loggingOut}
-            onClick={() => {
-              setOpen(false);
-              (onSignOut ?? handleSignOut)();
-            }}
-            className="flex min-h-11 w-full items-center gap-3 rounded-xl bg-red-50 px-3 py-2.5 text-red-600 transition-colors hover:bg-red-100 active:scale-[0.99] disabled:opacity-60 sm:rounded-2xl sm:py-3"
+            onClick={doSignOut}
+            className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors hover:bg-[#0F3D2E]/5 disabled:opacity-60"
           >
             <LogoutIcon />
-            <span className="text-sm font-semibold">
-              {loggingOut ? "Keluar..." : "Sign Out"}
-            </span>
+            <span>{loggingOut ? "Keluar..." : "Sign out"}</span>
           </button>
         </div>
       </div>
@@ -226,7 +250,7 @@ function ChevronRight() {
       width={18}
       height={18}
       strokeWidth={2.4}
-      className="shrink-0 text-hitam transition-transform duration-200 group-hover/item:translate-x-0.5"
+      className="shrink-0 text-[#0F3D2E] transition-transform duration-200 group-hover/item:translate-x-0.5"
     >
       <path d="m9 6 6 6-6 6" />
     </svg>
