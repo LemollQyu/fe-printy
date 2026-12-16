@@ -100,12 +100,14 @@ function UserMenu({
 
   const toggle = () => {
     if (!open && btnRef.current) {
-      // Posisi dihitung dari avatar; dropdown dirender di <body> (fixed)
-      // supaya tidak terpotong overflow-hidden / tertutup elemen di bawah navbar
       const r = btnRef.current.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth;
+      const isMobile = vw < 640; // sama dengan breakpoint `sm` Tailwind
+
       setPos({
         top: r.bottom + 12,
-        right: Math.max(8, document.documentElement.clientWidth - r.right),
+        // mobile: mepet kanan (12px dari tepi), desktop: sejajar avatar
+        right: isMobile ? 12 : Math.max(8, vw - r.right),
       });
     }
     setOpen((v) => !v);
@@ -176,7 +178,7 @@ function UserMenu({
             role="menu"
             aria-hidden={!open}
             style={{ top: pos.top, right: pos.right }}
-            className={`fixed z-[80] w-60 origin-top-right rounded-2xl border border-[#D9D2C3] bg-[#FBF7EF] p-2 font-[family-name:var(--font-jakarta-src)] text-[#0F3D2E] shadow-[0_12px_32px_-8px_rgba(10,63,46,0.25)] transition duration-150 ${
+            className={`fixed z-[80] w-60 max-w-[calc(100vw-24px)] origin-top-right rounded-2xl border border-[#D9D2C3] bg-[#FBF7EF] p-2 font-[family-name:var(--font-jakarta-src)] text-[#0F3D2E] shadow-[0_12px_32px_-8px_rgba(10,63,46,0.25)] transition duration-150 ${
               open
                 ? "visible scale-100 opacity-100"
                 : "pointer-events-none invisible scale-95 opacity-0"
@@ -497,17 +499,17 @@ export default function Navbar() {
             </Link>
           </nav>
 
-          <div className="flex shrink-0 items-center justify-between border-t border-[#FBF7EF]/20 py-8">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#FBF7EF]/20 py-8">
             {auth.status === "loading" ? (
               <span />
             ) : auth.status === "authed" ? (
               <a
                 href={accountHref(auth.user.role)}
                 onClick={goAccount}
-                className="flex max-w-[70%] items-center gap-3 rounded-full bg-[#FBF7EF] py-1.5 pl-1.5 pr-5 text-sm font-semibold text-[#0A3F2E] transition-opacity hover:opacity-90"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-full bg-[#FBF7EF] py-1.5 pl-1.5 pr-4 text-sm font-semibold text-[#0A3F2E] transition-opacity hover:opacity-90 sm:max-w-[70%] sm:flex-none sm:pr-5"
               >
                 <Avatar user={auth.user} className="h-9 w-9 shrink-0" />
-                <span className="truncate">
+                <span className="min-w-0 truncate">
                   {auth.user.full_name ?? "Akun saya"}
                 </span>
               </a>
@@ -520,7 +522,8 @@ export default function Navbar() {
                 Sign in
               </a>
             )}
-            <div className="flex items-center gap-5">
+
+            <div className="flex shrink-0 items-center gap-3 sm:gap-5">
               {auth.status === "authed" && (
                 <button
                   type="button"
@@ -529,7 +532,7 @@ export default function Navbar() {
                     close();
                     signOut();
                   }}
-                  className="rounded-full border border-[#FBF7EF]/60 px-4 py-2 text-sm font-semibold transition-colors hover:bg-[#FBF7EF] hover:text-[#0A3F2E] disabled:opacity-60"
+                  className="rounded-full border border-[#FBF7EF]/60 px-3 py-2 text-sm font-semibold transition-colors hover:bg-[#FBF7EF] hover:text-[#0A3F2E] disabled:opacity-60 sm:px-4"
                 >
                   Sign out
                 </button>

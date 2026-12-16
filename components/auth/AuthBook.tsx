@@ -420,35 +420,35 @@ export default function AuthBook() {
         setIsSubmitting(false);
       }
     } else if (mode === "signin") {
-      setIsSubmitting(true);
-      try {
-        const res = await postLogin({
-          email: fields.email.trim(),
-          password: fields.password,
-        });
+          setIsSubmitting(true);
+          try {
+            const res = await postLogin({
+              email: fields.email.trim(),
+              password: fields.password,
+            });
 
-        if (!res.data) {
-          setMessage("Login gagal. Coba lagi.");
-          setIsSubmitting(false);
-          return;
-        }
+            if (!res.data) {
+              setMessage("Login gagal. Coba lagi.");
+              setIsSubmitting(false);
+              return;
+            }
 
-        // token sudah disimpan di cookie httpOnly oleh route handler,
-        // jadi di sini hanya role yang diterima
-        const { role } = res.data;
+            // token sudah disimpan di cookie httpOnly oleh route handler,
+            // jadi di sini hanya role yang diterima
+            const { role } = res.data;
 
-        setField("password", "");
-        // isSubmitting sengaja tetap true selama transisi
-        notifyAuthChanged(); // <-- tambahkan ini
-        goToPage(role === "admin" ? "/admin" : "/");
-      } catch (err) {
-        setErrors({
-          password:
-            err instanceof Error ? err.message : "Gagal masuk. Coba lagi.",
-        });
-        setIsSubmitting(false);
-      }
-    } else if (mode === "forgot") {
+            setField("password", "");
+            // isSubmitting sengaja tetap true selama transisi
+            notifyAuthChanged(); // <-- tambahkan ini
+            goToPage(role === "admin" ? "/admin" : "/");
+          } catch (err) {
+            setErrors({
+              password:
+                err instanceof Error ? err.message : "Gagal masuk. Coba lagi.",
+            });
+            setIsSubmitting(false);
+          }
+        } else if (mode === "forgot") {
       setIsSubmitting(true);
       try {
         const email = fields.email.trim();
