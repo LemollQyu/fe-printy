@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -13,6 +14,10 @@ import "./PageTransition.css";
 
 type Phase = "idle" | "cover" | "reveal";
 type Col = { flex: number; duration: number; delay: number; steps: number };
+
+const REVEAL_KEY = "pt-reveal";
+// Tujuan yang dibuka dengan reload penuh, supaya Lenis dan hero mulai dari kondisi bersih
+const HARD_NAV = new Set(["/"]);
 
 const Ctx = createContext<{ navigate: (href: string) => void }>({
   navigate: () => {},
@@ -82,7 +87,15 @@ export default function PageTransitionProvider({
       later(
         () => {
           pushedRef.current = true;
-          router.push(href);
+          if (HARD_NAV.has(href)) {
+            // reload penuh; tirai dibuka lagi oleh halaman baru
+            try {
+              sessionStorage.setItem(REVEAL_KEY, "1");
+            } catch {}
+            window.location.assign(href);
+          } else {
+            router.push(href);
+          }
           // fallback kalau pathname tidak berubah (error / redirect)
           later(startReveal, 4000);
         },
@@ -98,6 +111,56 @@ export default function PageTransitionProvider({
       later(startReveal, 120);
     }
   }, [pathname, startReveal]);
+
+  // Halaman baru hasil reload penuh: buka tirai setelah halaman siap
+  useEffect(() => {
+    let flagged = false;
+    try {
+      flagged = sessionStorage.getItem(REVEAL_KEY) === "1";
+    } catch {}
+    if (!flagged) return;
+
+    const c = makeCols();
+    colsRef.current = c;
+    setCols(c);
+
+    const go = () => {
+      try {
+        if (sessionStorage.getItem(REVEAL_KEY) !== "1") return; // sudah dijalankan
+        sessionStorage.removeItem(REVEAL_KEY);
+      } catch {}
+      changePhase("reveal");
+      later(
+        () => {
+          changePhase("idle");
+          setCols([]);
+        },
+        totalMs(c) + 50,
+      );
+    };
+
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const onLoad = () => {
+      t = setTimeout(go, 150);
+    };
+    if (document.readyState === "complete") onLoad();
+    else window.addEventListener("load", onLoad, { once: true });
+    const safety = setTimeout(go, 2500);
+
+    return () => {
+      if (t) clearTimeout(t);
+      clearTimeout(safety);
+      window.removeEventListener("load", onLoad);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Tirai sudah terpasang -> lepas penutup awal dari <html> dalam frame yang sama
+  useLayoutEffect(() => {
+    if (phase === "reveal") {
+      document.documentElement.removeAttribute("data-pt-wait");
+    }
+  }, [phase]);
 
   useEffect(() => {
     const t = timers.current;

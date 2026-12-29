@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 310" fill="none">
+  <defs>
+    <path id="printy-mark" fill="#FFFFFF" fill-rule="evenodd" d="M147 42 H332 Q362 42 362 73 V224 Q362 311 268 352 H74 Q40 352 40 318 V180 Q40 42 147 42 Z M177 126 Q132 149 132 200 V264 H201 Q270 264 275 194 V126 Z"/>
+  </defs>
+  <!-- Top row: mirrored vertically -->
+  <g opacity="0.14">
+    <use href="#printy-mark" transform="translate(0 0) scale(.43) translate(0 400) scale(1 -1)"/>
+    <use href="#printy-mark" transform="translate(155 0) scale(.43) translate(0 400) scale(1 -1)"/>
+    <use href="#printy-mark" transform="translate(310 0) scale(.43) translate(0 400) scale(1 -1)"/>
+    <use href="#printy-mark" transform="translate(465 0) scale(.43) translate(0 400) scale(1 -1)"/>
+  </g>
+  <!-- Bottom row: normal orientation -->
+  <g opacity="0.14">
+    <use href="#printy-mark" transform="translate(0 160) scale(.43)"/>
+    <use href="#printy-mark" transform="translate(155 160) scale(.43)"/>
+    <use href="#printy-mark" transform="translate(310 160) scale(.43)"/>
+    <use href="#printy-mark" transform="translate(465 160) scale(.43)"/>
+  </g>
+</svg>

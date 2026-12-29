@@ -10,11 +10,12 @@ import {
   notifyAuthChanged,
   type CurrentUser,
 } from "@/hooks/useCurrentUser";
+import { useLenis } from "lenis/react";
 
 const links = [
   { label: "Our expertise", href: "#expertise" },
   { label: "Our approach", href: "#approach" },
-  { label: "About us", href: "#about" },
+  { label: "About us", href: "/about-us" },
 ];
 
 // Garis bawah hover: menyapu dari kiri ke kanan, keluar ke kanan saat hover dilepas
@@ -231,6 +232,7 @@ export default function Navbar() {
   const btnRef = useRef<HTMLButtonElement>(null);
   const { navigate } = usePageTransition();
   const auth = useCurrentUser();
+  const lenis = useLenis();
   const [signingOut, setSigningOut] = useState(false);
 
   const signOut = async () => {
@@ -303,13 +305,23 @@ export default function Navbar() {
     return () => window.clearTimeout(t);
   }, [phase]);
 
-  // Kunci scroll saat menu terbuka
+  // Saat menu terbuka: hentikan Lenis dan tandai html agar navbar tidak memudar
   useEffect(() => {
-    document.body.style.overflow = phase === "idle" ? "" : "hidden";
+    const root = document.documentElement;
+
+    if (phase !== "idle") {
+      root.dataset.menuOpen = "true";
+      lenis?.stop();
+    } else {
+      delete root.dataset.menuOpen;
+      lenis?.start();
+    }
+
     return () => {
-      document.body.style.overflow = "";
+      delete root.dataset.menuOpen;
+      lenis?.start();
     };
-  }, [phase]);
+  }, [phase, lenis]);
 
   // Tutup dengan tombol Escape
   useEffect(() => {
@@ -335,7 +347,7 @@ export default function Navbar() {
         };
 
   return (
-    <header className="w-full bg-[#FBF7EF] text-[#0F3D2E] font-[family-name:var(--font-jakarta-src)]">
+    <header className="w-full bg-[#FBF7EF]/90 text-[#0F3D2E] font-[family-name:var(--font-jakarta-src)]">
       <div className="mx-auto max-w-[1352px] px-4 sm:px-8 lg:px-[68px]">
         <div className="flex h-[72px] sm:h-[88px] lg:h-[104px] items-center justify-between border-b border-[#D9D2C3]">
           {/* Kiri: logo + link */}
@@ -450,6 +462,7 @@ export default function Navbar() {
       {/* Halaman menu fullscreen, menutupi navbar */}
       <div
         id="menu-panel"
+        data-lenis-prevent
         aria-hidden={phase === "idle"}
         style={panelStyle}
         className="no-scrollbar fixed inset-0 z-[60] overflow-y-auto bg-[#0A3F2E] text-[#FBF7EF]"

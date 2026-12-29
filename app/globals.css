@@ -62,3 +62,24 @@ body {
     cursor: pointer;
   }
 }
+
+html[data-menu-open] .navbar-fade {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+/* Penutup layar selama halaman baru (hasil reload) belum siap dibuka tirainya */
+html[data-pt-wait]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background: #0a3f2e; /* samakan dengan warna tirai di PageTransition.css */
+  animation: pt-wait-out 0.01s linear 4s forwards; /* pengaman: hilang sendiri setelah 4 detik */
+}
+@keyframes pt-wait-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import PageTransitionProvider from "@/components/PageTransition";
+import SmoothScroll from "@/components/homepage/SmoothScroll";
 
 const suo = localFont({
   src: "../public/fonts/suo-4.woff2",
@@ -133,10 +134,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${suo.variable} ${synt.variable} ${feat.variable} ${jakarta.variable} ${fraunces.variable} ${caveat.variable}`}
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(sessionStorage.getItem("pt-reveal")==="1")document.documentElement.setAttribute("data-pt-wait","")}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col">
-        <PageTransitionProvider>{children}</PageTransitionProvider>
+        <SmoothScroll>
+          <PageTransitionProvider>{children}</PageTransitionProvider>
+        </SmoothScroll>
       </body>
     </html>
   );
