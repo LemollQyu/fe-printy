@@ -10,6 +10,7 @@ import {
   type MotionValue,
 } from "motion/react";
 import Hero from "./Hero";
+import BookPopups from "./BookPopups";
 
 const GREEN = "#08704E";
 const WHITE = "#FFFFFF"; // warna area bawah lengkungan, samakan dengan Section 2
@@ -189,7 +190,7 @@ export default function HeroScroll() {
         {/* Wrapper flex: menengahkan buku walau lebarnya melebihi layar */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center [--y0:93] [--y1:60] sm:[--y0:88] sm:[--y1:54]">
           <motion.div
-            className="w-[112vw] shrink-0 will-change-transform sm:w-[min(88vw,1300px)]"
+            className="relative w-[112vw] shrink-0 will-change-transform sm:w-[min(88vw,1300px)]"
             style={{ y: bookY, scale: bookScale, originY: "48.4%" }}
           >
             <Image
@@ -202,6 +203,7 @@ export default function HeroScroll() {
               className="h-auto w-full select-none"
               draggable={false}
             />
+            <BookPopups progress={p} />
           </motion.div>
         </div>
       </div>
